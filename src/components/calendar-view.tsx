@@ -341,37 +341,39 @@ export function CalendarView({ onSwapComplete }: CalendarViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div data-tour="month-nav" className="flex items-center gap-2">
           <Button variant="outline" size="icon" className="transition-transform duration-200 hover:scale-105 active:scale-95" onClick={() => setCurrentDate(subMonths(currentDate, 1))}><ChevronLeft className="h-4 w-4" /></Button>
           <h2 className="text-xl font-semibold min-w-40 text-center">{format(currentDate, "MMMM yyyy")}</h2>
           <Button variant="outline" size="icon" className="transition-transform duration-200 hover:scale-105 active:scale-95" onClick={() => setCurrentDate(addMonths(currentDate, 1))}><ChevronRight className="h-4 w-4" /></Button>
           {!isSameMonth(currentDate, today) && <Button variant="outline" size="sm" className="ml-2 transition-all duration-200 hover:scale-105 active:scale-95" onClick={() => setCurrentDate(new Date())}><CalendarDays className="h-4 w-4 mr-1" />Today</Button>}
         </div>
-        <div data-tour="calendar-mode" role="radiogroup" aria-label="Calendar view" className="inline-flex rounded-lg border border-foreground/15 bg-muted/40 p-0.5">
-          {MODES.map(({ mode, label, Icon }) => (
-            <button key={mode} type="button" role="radio" aria-checked={calendarMode === mode} onClick={() => setCalendarMode(mode)} className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", calendarMode === mode ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-              <Icon className="h-4 w-4" />{label}
-            </button>
-          ))}
+        <div className="flex items-center gap-3">
+          <div data-tour="calendar-mode" role="radiogroup" aria-label="Calendar view" className="inline-flex rounded-lg border border-border bg-muted p-0.5">
+            {MODES.map(({ mode, label, Icon }) => (
+              <button key={mode} type="button" role="radio" aria-checked={calendarMode === mode} onClick={() => setCalendarMode(mode)} className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", calendarMode === mode ? "bg-card text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
+                <Icon className="h-4 w-4" />{label}
+              </button>
+            ))}
+          </div>
+          {isAdmin && (
+            <AlertDialog>
+              <AlertDialogTrigger data-tour="generate" disabled={loading || pending === "generate"} className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all duration-200 hover:scale-105 active:scale-95 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 h-9 px-4 py-2 disabled:pointer-events-none disabled:opacity-50">
+                <RefreshCw className={cn("h-4 w-4", (loading || pending === "generate") && "animate-spin")} />{pending === "generate" ? "Generating..." : "Generate Schedule"}
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Generate new schedule?</AlertDialogTitle>
+                  <AlertDialogDescription>This will create WFH allocations for upcoming weeks. Existing future allocations may be affected.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleGenerate}>Generate</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </div>
-        {isAdmin && (
-          <AlertDialog>
-            <AlertDialogTrigger data-tour="generate" disabled={loading || pending === "generate"} className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all duration-200 hover:scale-105 active:scale-95 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 h-9 px-4 py-2 disabled:pointer-events-none disabled:opacity-50">
-              <RefreshCw className={cn("h-4 w-4", (loading || pending === "generate") && "animate-spin")} />{pending === "generate" ? "Generating..." : "Generate Schedule"}
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Generate new schedule?</AlertDialogTitle>
-                <AlertDialogDescription>This will create WFH allocations for upcoming weeks. Existing future allocations may be affected.</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleGenerate}>Generate</AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        )}
       </div>
 
       {loading ? (
@@ -381,8 +383,8 @@ export function CalendarView({ onSwapComplete }: CalendarViewProps) {
           </p>
         </div>
       ) : (
-        <div data-tour="calendar-grid" className="border border-foreground/15 rounded-lg overflow-hidden">
-          <div className="grid grid-cols-7 bg-muted/50">
+        <div data-tour="calendar-grid" className="border border-border rounded-xl overflow-hidden bg-card shadow-sm">
+          <div className="grid grid-cols-7 bg-muted/60 text-muted-foreground">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, i) => (
               <div key={day} className={cn("px-2 py-3 text-center text-xs font-medium uppercase tracking-wide", (i === 0 || i === 6) && "text-muted-foreground/50")}>
                 {day}
@@ -404,10 +406,10 @@ export function CalendarView({ onSwapComplete }: CalendarViewProps) {
 
               return (
                 <Popover key={day.toISOString()}>
-                  <PopoverTrigger disabled={!isCurrentMonth} className={cn("min-h-24 border-t border-l border-foreground/15 p-1.5 transition-all duration-200 relative cursor-pointer text-left", !isCurrentMonth && "bg-muted/30 cursor-default", weekend && "bg-muted/20", isToday && "ring-2 ring-primary ring-inset", isCurrentMonth && !weekend && "hover:bg-muted/40 hover:shadow-inner", isCurrentMonth && weekend && "hover:bg-muted/30")}>
+                  <PopoverTrigger disabled={!isCurrentMonth} className={cn("min-h-24 border-t border-l border-border p-1.5 transition-colors duration-200 relative cursor-pointer text-left bg-card", (!isCurrentMonth || weekend) && "bg-background", !isCurrentMonth && "cursor-default", isToday && "bg-accent/40", isCurrentMonth && !weekend && "hover:bg-accent/60")}>
                       {hasAnnotations && <MessageCircle className="absolute top-1 right-1 h-3.5 w-3.5 text-yellow-400" fill="currentColor" />}
-                      <div className={cn("flex items-baseline gap-1.5 text-sm font-semibold mb-1", !isCurrentMonth && "text-muted-foreground/50", weekend && "text-muted-foreground/40")}>
-                        {format(day, "d")}
+                      <div className={cn("flex items-center gap-1.5 text-sm font-semibold mb-1", !isCurrentMonth && "text-muted-foreground/50", weekend && "text-muted-foreground/40")}>
+                        <span className={cn(isToday && "inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-primary-foreground")}>{format(day, "d")}</span>
                         {calendarMode === "office" && !weekend && isCurrentMonth && allocation && settings && <span className={cn("text-[10px] font-normal", allBadges.length > settings.availableSeats ? "text-destructive" : "text-muted-foreground")}>{allBadges.length}/{settings.availableSeats} seats</span>}
                       </div>
                       {!weekend && isCurrentMonth && badges.length > 0 && (
@@ -417,7 +419,7 @@ export function CalendarView({ onSwapComplete }: CalendarViewProps) {
                             const canSwap = calendarMode === "wfh" && inWeek && (currentUserEmployee?.id === emp.id || isAdmin) && !isPastWeek;
                             return (
                               <Hint key={key} text={canSwap ? `${hint} · click to swap` : hint}>
-                                <Badge variant={dashed ? "outline" : "secondary"} className={cn("text-[10px] px-1.5 py-0 transition-all duration-150", dashed && "border-dashed", canSwap ? "cursor-pointer hover:ring-2 hover:ring-primary" : "cursor-default", isPastWeek && "opacity-50", focusId && (focusId === emp.id ? "ring-2 ring-offset-1 ring-offset-background scale-105 opacity-100" : "opacity-20"))} style={{ ...(dashed ? { borderColor: empColor } : { backgroundColor: `${empColor}33` }), color: empColor, ...(focusId === emp.id && { ["--tw-ring-color" as string]: empColor }) }} onClick={(e) => { e.stopPropagation(); if (canSwap) handleEmployeeClick(day, emp); }}>
+                                <Badge variant={dashed ? "outline" : "secondary"} className={cn("emp-badge text-[10px] px-1.5 py-0 transition-all duration-150", dashed && "emp-dashed border-dashed", canSwap ? "cursor-pointer hover:ring-2 hover:ring-primary" : "cursor-default", isPastWeek && "opacity-50", focusId && (focusId === emp.id ? "ring-2 ring-offset-1 ring-offset-background scale-105 opacity-100" : "opacity-20"))} style={{ ["--emp" as string]: empColor, ...(focusId === emp.id && { ["--tw-ring-color" as string]: empColor }) }} onClick={(e) => { e.stopPropagation(); if (canSwap) handleEmployeeClick(day, emp); }}>
                                   {Icon && <Icon className="inline h-2.5 w-2.5 opacity-70" />}{emp.name}{suffix}
                                 </Badge>
                               </Hint>
@@ -489,7 +491,7 @@ export function CalendarView({ onSwapComplete }: CalendarViewProps) {
             const empColor = employeeColorMap.get(emp.id) || "#6366F1";
             return (
               <button key={emp.id} type="button" aria-pressed={focusId === emp.id} title={focusId === emp.id ? "Click to clear highlight" : `Highlight ${emp.name} in calendar`} onClick={() => setFocusId((id) => (id === emp.id ? null : emp.id))}>
-                <Badge variant="secondary" className={cn("text-[10px] px-1.5 py-0 cursor-pointer transition-all duration-150 hover:scale-105", focusId && (focusId === emp.id ? "ring-2 ring-offset-1 ring-offset-background" : "opacity-40"))} style={{ backgroundColor: `${empColor}33`, color: empColor, ["--tw-ring-color" as string]: empColor }}>
+                <Badge variant="secondary" className={cn("emp-badge text-[10px] px-1.5 py-0 cursor-pointer transition-all duration-150 hover:scale-105", focusId && (focusId === emp.id ? "ring-2 ring-offset-1 ring-offset-background" : "opacity-40"))} style={{ ["--emp" as string]: empColor, ["--tw-ring-color" as string]: empColor }}>
                   {emp.name}
                 </Badge>
               </button>

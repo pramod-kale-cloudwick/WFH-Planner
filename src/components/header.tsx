@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
@@ -10,23 +10,28 @@ import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FeedbackDialog } from "@/components/feedback-dialog";
-import { Users, Settings, LogOut, Home, Bell, MessageCircle, History, ArrowRightLeft, CalendarClock, Compass } from "lucide-react";
+import { useTheme } from "next-themes";
+import { Users, Settings, LogOut, Home, Bell, MessageCircle, History, ArrowRightLeft, CalendarClock, Compass, Moon, Sun } from "lucide-react";
 import { useSwapRequests, useEmployees } from "@/lib/hooks";
 import { startTour } from "@/lib/product-tour";
 import type { DateAnnotation, ScheduleNotification, SwapRequest } from "@/types";
 
 type BellItem = (DateAnnotation & { kind: "note" }) | (ScheduleNotification & { kind: "schedule" });
+const noopSubscribe = () => () => {};
 
 export function Header() {
   const { data: session } = useSession();
   const router = useRouter(), pathname = usePathname();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const { employees } = useEmployees();
   const { requests: swapRequests } = useSwapRequests();
   const [notifications, setNotifications] = useState<BellItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const initials = session?.user?.name?.split(" ").map((n) => n[0]).join("").toUpperCase() || "U";
   const isAdmin = session?.user?.isAdmin ?? false;
   const currentUser = employees.find((e) => e.email === session?.user?.email);
+  const isDark = (resolvedTheme ?? theme) === "dark";
 
   // Count pending swap requests for current user
   const pendingSwapCount = swapRequests.filter((r: SwapRequest) => (r.status === "pending_target" && r.targetId === currentUser?.id) || (r.status === "pending_admin" && isAdmin)).length;
@@ -134,6 +139,10 @@ export function Header() {
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleTour}>
                 <Compass className="mr-2 h-4 w-4" />Take a tour
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => mounted && setTheme(isDark ? "light" : "dark")}>
+                {mounted && isDark ? <Sun className="mr-2 h-4 w-4" /> : <Moon className="mr-2 h-4 w-4" />}
+                {mounted && isDark ? "Light mode" : "Dark mode"}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => signOut({ callbackUrl: "/login" })}>
                 <LogOut className="mr-2 h-4 w-4" />Sign out

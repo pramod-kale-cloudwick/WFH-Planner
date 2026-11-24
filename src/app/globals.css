@@ -49,24 +49,24 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --background: oklch(0.962 0.004 270);
+  --foreground: oklch(0.16 0.015 270);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.16 0.015 270);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.16 0.015 270);
+  --primary: oklch(0.2 0.015 270);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.95 0.006 270);
+  --secondary-foreground: oklch(0.2 0.015 270);
+  --muted: oklch(0.95 0.006 270);
+  --muted-foreground: oklch(0.45 0.02 270);
+  --accent: oklch(0.94 0.006 270);
+  --accent-foreground: oklch(0.2 0.015 270);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: oklch(0.89 0.008 270);
+  --input: oklch(0.87 0.008 270);
+  --ring: oklch(0.55 0.015 270);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -84,37 +84,37 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --background: oklch(0.135 0.006 270);
+  --foreground: oklch(0.96 0.004 270);
+  --card: oklch(0.18 0.008 270);
+  --card-foreground: oklch(0.96 0.004 270);
+  --popover: oklch(0.2 0.009 270);
+  --popover-foreground: oklch(0.96 0.004 270);
+  --primary: oklch(0.96 0.004 270);
+  --primary-foreground: oklch(0.16 0.008 270);
+  --secondary: oklch(0.23 0.01 270);
+  --secondary-foreground: oklch(0.96 0.004 270);
+  --muted: oklch(0.22 0.009 270);
+  --muted-foreground: oklch(0.7 0.015 270);
+  --accent: oklch(0.24 0.01 270);
+  --accent-foreground: oklch(0.96 0.004 270);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.6 0.015 270);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar: oklch(0.18 0.008 270);
+  --sidebar-foreground: oklch(0.97 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar-accent: oklch(0.35 0.005 260);
+  --sidebar-accent-foreground: oklch(0.97 0 0);
+  --sidebar-border: oklch(1 0 0 / 14%);
+  --sidebar-ring: oklch(0.65 0 0);
 }
 
 @layer base {
@@ -147,6 +147,11 @@
   from { opacity: 0; transform: scale(0.95); }
   to { opacity: 1; transform: scale(1); }
 }
+
+/* Employee badges: --emp is the raw colour, tuned per theme for contrast */
+.emp-badge { background-color: color-mix(in oklch, var(--emp) 14%, white); color: color-mix(in oklch, var(--emp) 55%, black); border-color: color-mix(in oklch, var(--emp) 30%, white); font-weight: 500; }
+.dark .emp-badge { background-color: color-mix(in oklch, var(--emp) 16%, var(--card)); color: color-mix(in oklch, var(--emp) 70%, white); border-color: color-mix(in oklch, var(--emp) 28%, var(--card)); }
+.emp-badge.emp-dashed, .dark .emp-badge.emp-dashed { background-color: transparent; border-color: var(--emp); }
 
 /* Product tour (driver.js) */
 .driver-popover.wfh-tour { background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: 0.75rem; box-shadow: 0 12px 40px rgb(0 0 0 / 0.45); max-width: 340px; padding: 16px; font-family: inherit; }
