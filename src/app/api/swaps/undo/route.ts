@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { swapHistory, allocationEmployees } from "@/lib/schema";
+import { swapHistory, allocationEmployees, weekAllocations } from "@/lib/schema";
 import { eq, and } from "drizzle-orm";
-import { isAdmin } from "@/lib/auth-utils";
+import { deny, getActor } from "@/lib/auth-utils";
 import { recomputeBumps } from "@/lib/allocation-engine";
 
 export async function POST(request: NextRequest) {
   try {
-    if (!(await isAdmin())) return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+    const actor = await getActor();
+    if (!actor) return deny("Unauthorized", 401);
 
     const { swapId } = await request.json();
     if (!swapId) return NextResponse.json({ error: "Swap ID required" }, { status: 400 });
@@ -16,6 +17,8 @@ export async function POST(request: NextRequest) {
     if (!swap.length) return NextResponse.json({ error: "Swap not found" }, { status: 404 });
 
     const { allocationId: alloc1, fromEmployeeId: from1, toEmployeeId: to1 } = swap[0];
+    const [week] = await db.select({ teamId: weekAllocations.teamId }).from(weekAllocations).where(eq(weekAllocations.id, alloc1)).limit(1);
+    if (!week?.teamId || !actor.canManage(week.teamId)) return deny();
 
     // Find the paired reverse swap record (the other half of the swap)
     const reverseSwap = await db.select().from(swapHistory).where(and(eq(swapHistory.fromEmployeeId, to1), eq(swapHistory.toEmployeeId, from1))).limit(1);
@@ -32,7 +35,7 @@ export async function POST(request: NextRequest) {
 
     // Delete the original swap record
     await db.delete(swapHistory).where(eq(swapHistory.id, swapId));
-    await recomputeBumps(reverseSwap.length ? [alloc1, reverseSwap[0].allocationId] : [alloc1]);
+    await recomputeBumps(week.teamId, reverseSwap.length ? [alloc1, reverseSwap[0].allocationId] : [alloc1]);
 
     return NextResponse.json({ success: true });
   } catch (e) {

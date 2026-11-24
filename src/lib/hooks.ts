@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import useSWR from "swr";
-import type { Employee, WeekAllocation, DateAnnotation, SwapRequest, AwayPeriod, Feedback } from "@/types";
+import type { Employee, WeekAllocation, DateAnnotation, SwapRequest, AwayPeriod, Feedback, Me, Team } from "@/types";
 
 // Throwing on non-2xx keeps error payloads out of `data`, so list hooks fall back to []
 const fetcher = async (url: string) => {
@@ -22,6 +22,18 @@ export function useCalendarMode() {
   const mode = useSyncExternalStore(subscribeMode, readMode, (): CalendarMode => "wfh");
   const setMode = (next: CalendarMode) => { localStorage.setItem(MODE_KEY, next); window.dispatchEvent(new Event(MODE_EVENT)); };
   return [mode, setMode] as const;
+}
+
+/** Caller's role + access for the team in view; `canManage` gates admin controls for that team. */
+export function useMe() {
+  const { data, error, isLoading, mutate } = useSWR<Me>("/api/me", fetcher, { revalidateOnFocus: false, dedupingInterval: 30000 });
+  return { me: data, canManage: data?.canManage ?? false, isSuperAdmin: data?.isSuperAdmin ?? false, error, isLoading, mutate };
+}
+
+/** All teams with member counts; pass `enabled=false` to skip fetching. */
+export function useTeams(enabled = true) {
+  const { data, error, isLoading, mutate } = useSWR<Team[]>(enabled ? "/api/teams" : null, fetcher, { revalidateOnFocus: false, dedupingInterval: 30000 });
+  return { teams: Array.isArray(data) ? data : [], error, isLoading, mutate };
 }
 
 export function useEmployees() {

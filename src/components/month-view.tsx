@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { useSession } from "next-auth/react";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addWeeks, isSameWeek } from "date-fns";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,6 +8,7 @@ import { WeekCard } from "./week-card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import type { WeekAllocation, Employee, WeekDay } from "@/types";
+import { useMe } from "@/lib/hooks";
 
 interface MonthViewProps {
   onSwapComplete?: () => void;
@@ -22,8 +22,7 @@ interface WeekSlot {
 }
 
 export function MonthView({ onSwapComplete }: MonthViewProps) {
-  const { data: session } = useSession();
-  const isAdmin = session?.user?.isAdmin ?? false;
+  const { canManage: isAdmin } = useMe();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [allocations, setAllocations] = useState<WeekAllocation[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);

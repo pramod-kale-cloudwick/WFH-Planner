@@ -2,6 +2,24 @@ export type WfhType = "rotating" | "permanent_wfh" | "permanent_wfo" | "spectato
 export type PlanType = Exclude<WfhType, "spectator">;
 export type WeekDay = "monday" | "tuesday" | "wednesday" | "thursday" | "friday";
 export type FixedDays = WeekDay[];
+export type Role = "super_admin" | "lead" | "employee";
+
+export interface Team {
+  id: string;
+  name: string;
+  memberCount?: number;
+}
+
+/** Caller's access for the team currently in view (`/api/me`). */
+export interface Me {
+  employeeId: string;
+  role: Role;
+  teamId: string | null;
+  viewTeamId: string | null;
+  teams: Team[];
+  canManage: boolean;
+  isSuperAdmin: boolean;
+}
 
 export interface Employee {
   id: string;
@@ -12,8 +30,10 @@ export interface Employee {
   fixedDays: FixedDays;
   rotationOrder: number;
   isActive: boolean;
-  isAdmin: boolean;
+  role: Role;
+  teamId: string | null;
   spectatorRequested?: boolean;
+  spectatorTeamIds?: string[];
   color?: string;
   createdAt: Date;
 }

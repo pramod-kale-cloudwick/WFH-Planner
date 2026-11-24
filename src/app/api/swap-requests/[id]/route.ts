@@ -1,17 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { swapRequests, employees } from "@/lib/schema";
+import { swapRequests, weekAllocations } from "@/lib/schema";
 import { eq } from "drizzle-orm";
-import { auth } from "@/lib/auth";
+import { deny, getActor } from "@/lib/auth-utils";
 import { swapEmployees } from "@/lib/allocation-engine";
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const session = await auth();
-    if (!session?.user?.email) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-    const currentUser = await db.select().from(employees).where(eq(employees.email, session.user.email)).limit(1);
-    if (!currentUser.length) return NextResponse.json({ error: "User not found" }, { status: 404 });
+    const actor = await getActor();
+    if (!actor) return deny("Unauthorized", 401);
 
     const { id } = await params;
     const { action } = await request.json();
@@ -24,8 +21,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (!swapReq.length) return NextResponse.json({ error: "Swap request not found" }, { status: 404 });
 
     const req = swapReq[0];
-    const isAdmin = currentUser[0].isAdmin;
-    const isTarget = currentUser[0].id === req.targetId;
+    const [week] = await db.select({ teamId: weekAllocations.teamId }).from(weekAllocations).where(eq(weekAllocations.id, req.initiatorAllocationId)).limit(1);
+    const isAdmin = actor.canManage(week?.teamId);
+    const isTarget = actor.id === req.targetId;
 
     // Validate who can take action based on status
     if (req.status === "pending_target") {
@@ -65,18 +63,16 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const session = await auth();
-    if (!session?.user?.email) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-    const currentUser = await db.select().from(employees).where(eq(employees.email, session.user.email)).limit(1);
-    if (!currentUser.length) return NextResponse.json({ error: "User not found" }, { status: 404 });
+    const actor = await getActor();
+    if (!actor) return deny("Unauthorized", 401);
 
     const { id } = await params;
     const swapReq = await db.select().from(swapRequests).where(eq(swapRequests.id, id)).limit(1);
     if (!swapReq.length) return NextResponse.json({ error: "Swap request not found" }, { status: 404 });
 
     // Only initiator or admin can delete
-    if (currentUser[0].id !== swapReq[0].initiatorId && !currentUser[0].isAdmin) {
+    const [week] = await db.select({ teamId: weekAllocations.teamId }).from(weekAllocations).where(eq(weekAllocations.id, swapReq[0].initiatorAllocationId)).limit(1);
+    if (actor.id !== swapReq[0].initiatorId && !actor.canManage(week?.teamId)) {
       return NextResponse.json({ error: "You can only cancel your own requests" }, { status: 403 });
     }
 

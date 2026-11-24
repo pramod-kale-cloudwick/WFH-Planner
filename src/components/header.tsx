@@ -10,9 +10,10 @@ import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FeedbackDialog } from "@/components/feedback-dialog";
+import { TeamSwitcher } from "@/components/team-switcher";
 import { useTheme } from "next-themes";
 import { Users, Settings, LogOut, Home, Bell, MessageCircle, History, ArrowRightLeft, CalendarClock, Compass, Moon, Sun } from "lucide-react";
-import { useSwapRequests, useEmployees } from "@/lib/hooks";
+import { useSwapRequests, useEmployees, useMe } from "@/lib/hooks";
 import { startTour } from "@/lib/product-tour";
 import type { DateAnnotation, ScheduleNotification, SwapRequest } from "@/types";
 
@@ -29,7 +30,7 @@ export function Header() {
   const [unreadCount, setUnreadCount] = useState(0);
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const initials = session?.user?.name?.split(" ").map((n) => n[0]).join("").toUpperCase() || "U";
-  const isAdmin = session?.user?.isAdmin ?? false;
+  const { canManage: isAdmin, isSuperAdmin } = useMe();
   const currentUser = employees.find((e) => e.email === session?.user?.email);
   const isDark = (resolvedTheme ?? theme) === "dark";
 
@@ -80,7 +81,8 @@ export function Header() {
           </nav>
         </div>
         <div className="flex items-center gap-3">
-          <FeedbackDialog isAdmin={isAdmin} />
+          <TeamSwitcher />
+          <FeedbackDialog isAdmin={isSuperAdmin} />
           <Popover onOpenChange={(open) => open && markAsRead()}>
             <PopoverTrigger data-tour="bell" className="relative p-2 rounded-full hover:bg-muted transition-colors">
               <Bell className="h-5 w-5 text-muted-foreground" />

@@ -22,10 +22,10 @@ const pretty = (weekStart: string) => workWeek(weekStart).range;
 const currentWeekStart = () => toDay(startOfWeek(new Date(), WEEK_OPTS));
 const runBatch = (ops: BatchItem<"sqlite">[]) => (ops.length ? db.batch(ops as Batch) : Promise.resolve());
 
-export async function getSettings(): Promise<Settings> {
-  const result = await db.select().from(settings).limit(1);
+export async function getSettings(teamId: string): Promise<Settings> {
+  const result = await db.select().from(settings).where(eq(settings.teamId, teamId)).limit(1);
   if (result.length === 0) {
-    const newSettings = await db.insert(settings).values({ availableSeats: 8, weekCycleLength: 5 }).returning();
+    const newSettings = await db.insert(settings).values({ availableSeats: 8, weekCycleLength: 5, teamId }).returning();
     return { ...newSettings[0], wfhPerWeek: 0 } as Settings;
   }
   return { ...result[0], wfhPerWeek: 0 } as Settings;
@@ -35,8 +35,8 @@ export async function getSettings(): Promise<Settings> {
 const sortKey = (e: { id: string; name: string }) => `${e.name.toLowerCase()}\u0000${e.id}`;
 const byKey = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-async function loadContext(): Promise<Ctx> {
-  const [config, active, bumps, away] = await Promise.all([getSettings(), db.select().from(employees).where(eq(employees.isActive, true)), db.select({ employeeId: dayBumps.employeeId }).from(dayBumps), db.select({ employeeId: employeeAway.employeeId, fromWeek: employeeAway.fromWeek, toWeek: employeeAway.toWeek }).from(employeeAway)]);
+async function loadContext(teamId: string): Promise<Ctx> {
+  const [config, active, bumps, away] = await Promise.all([getSettings(teamId), db.select().from(employees).where(and(eq(employees.isActive, true), eq(employees.teamId, teamId))), db.select({ employeeId: dayBumps.employeeId }).from(dayBumps), db.select({ employeeId: employeeAway.employeeId, fromWeek: employeeAway.fromWeek, toWeek: employeeAway.toWeek }).from(employeeAway)]);
   const sorted = active.sort((a, b) => byKey(sortKey(a), sortKey(b)));
   const rotating = sorted.filter((e) => e.wfhType === "rotating");
   const bumpCount = new Map<string, number>();
@@ -83,8 +83,8 @@ function planBumps(ctx: Ctx, allocationId: string, weekStart: string, wfhIds: st
  *   previous week's block, so joiners/leavers fall into place by name (a,b,d,e + c => a,b,c,d,e).
  * - Swapped/edited (override) weeks and weeks up to FREEZE_WEEKS ahead are kept; overrides consume a normal slot.
  */
-export async function generateAllocations(startDate: Date, weeksCount: number, { reset = false } = {}): Promise<ScheduleChange[]> {
-  const [ctx, everyone] = await Promise.all([loadContext(), db.select({ id: employees.id, name: employees.name }).from(employees)]);
+export async function generateAllocations(teamId: string, startDate: Date, weeksCount: number, { reset = false } = {}): Promise<ScheduleChange[]> {
+  const [ctx, everyone] = await Promise.all([loadContext(teamId), db.select({ id: employees.id, name: employees.name }).from(employees)]);
   const { rotating } = ctx;
   const n = rotating.length;
   const wfhPerWeek = Math.max(0, n - Math.max(0, ctx.seats - ctx.wfo.length));
@@ -96,7 +96,7 @@ export async function generateAllocations(startDate: Date, weeksCount: number, {
 
   const rows = await db.select({ id: weekAllocations.id, weekStart: weekAllocations.weekStart, isOverride: weekAllocations.isOverride, employeeId: allocationEmployees.employeeId })
     .from(weekAllocations).leftJoin(allocationEmployees, eq(allocationEmployees.allocationId, weekAllocations.id))
-    .where(lte(weekAllocations.weekStart, weeks[weeks.length - 1].start)).orderBy(asc(weekAllocations.weekStart));
+    .where(and(eq(weekAllocations.teamId, teamId), lte(weekAllocations.weekStart, weeks[weeks.length - 1].start))).orderBy(asc(weekAllocations.weekStart));
 
   const byWeek = new Map<string, { id: string; isOverride: boolean; empIds: string[] }>();
   for (const r of rows) {
@@ -154,7 +154,7 @@ export async function generateAllocations(startDate: Date, weeksCount: number, {
     const picked = pickWeek(week.start);
     if (!picked.length && !wfhPerWeek) continue;
     const allocationId = nanoid();
-    newWeeks.push({ id: allocationId, weekStart: week.start, weekEnd: week.end, weekNumber: week.number, isOverride: false });
+    newWeeks.push({ id: allocationId, teamId, weekStart: week.start, weekEnd: week.end, weekNumber: week.number, isOverride: false });
     picked.forEach((employeeId) => { newLinks.push({ id: nanoid(), allocationId, employeeId }); track(employeeId, "after", week.start); });
     newBumps.push(...planBumps(ctx, allocationId, week.start, picked));
   }
@@ -173,18 +173,17 @@ export async function generateAllocations(startDate: Date, weeksCount: number, {
 }
 
 /** Admin "Generate": starts next week on a fresh schedule, else after the current + next week (current + 2). */
-export async function generateSchedule(weeksCount = DEFAULT_WEEKS) {
+export async function generateSchedule(teamId: string, weeksCount = DEFAULT_WEEKS) {
   const current = currentWeekStart();
-  const [upcoming] = await db.select({ id: weekAllocations.id }).from(weekAllocations).where(gte(weekAllocations.weekStart, current)).limit(1);
-  return generateAllocations(addWeeks(parseISO(current), upcoming ? 2 : 1), weeksCount);
+  const [upcoming] = await db.select({ id: weekAllocations.id }).from(weekAllocations).where(and(eq(weekAllocations.teamId, teamId), gte(weekAllocations.weekStart, current))).limit(1);
+  return generateAllocations(teamId, addWeeks(parseISO(current), upcoming ? 2 : 1), weeksCount);
 }
 
 /** Settings "Regenerate": discards every week from the current week on (incl. swaps/manual edits) and rebuilds; rotation continues from last week. */
-export async function resetSchedule(weeksCount = DEFAULT_WEEKS) {
+export async function resetSchedule(teamId: string, weeksCount = DEFAULT_WEEKS) {
   const next = parseISO(currentWeekStart());
-  const [last] = await db.select({ weekStart: weekAllocations.weekStart }).from(weekAllocations).orderBy(desc(weekAllocations.weekStart)).limit(1);
-  const span = last ? differenceInCalendarWeeks(parseISO(last.weekStart), next) + 1 : 0;
-  return generateAllocations(next, Math.max(weeksCount, span), { reset: true });
+  const span = await lastWeekSpan(teamId, next);
+  return generateAllocations(teamId, next, Math.max(weeksCount, span ?? 0), { reset: true });
 }
 
 export async function notifyScheduleChanges(changes: ScheduleChange[], reason: string) {
@@ -196,26 +195,32 @@ export async function notifyScheduleChanges(changes: ScheduleChange[], reason: s
   }));
 }
 
-/** Re-plans the active schedule after team/seat changes. No-op until an admin has generated a schedule. */
-export async function rebalanceSchedule(reason: string) {
-  const current = currentWeekStart();
-  const [last] = await db.select({ weekStart: weekAllocations.weekStart }).from(weekAllocations).orderBy(desc(weekAllocations.weekStart)).limit(1);
-  if (!last || last.weekStart < current) return;
-  const weeksCount = Math.max(DEFAULT_WEEKS, differenceInCalendarWeeks(parseISO(last.weekStart), parseISO(current)) + 1);
-  await notifyScheduleChanges(await generateAllocations(new Date(), weeksCount), reason);
+/** Weeks from `from` through the team's last planned week; null when nothing is planned from `from` on. */
+async function lastWeekSpan(teamId: string, from: Date) {
+  const [last] = await db.select({ weekStart: weekAllocations.weekStart }).from(weekAllocations).where(eq(weekAllocations.teamId, teamId)).orderBy(desc(weekAllocations.weekStart)).limit(1);
+  return last && last.weekStart >= toDay(from) ? differenceInCalendarWeeks(parseISO(last.weekStart), from) + 1 : null;
+}
+
+/** Re-plans a team's active schedule after member/seat changes. No-op until an admin has generated a schedule. */
+export async function rebalanceSchedule(teamId: string | null, reason: string) {
+  if (!teamId) return;
+  const span = await lastWeekSpan(teamId, parseISO(currentWeekStart()));
+  if (span === null) return;
+  await notifyScheduleChanges(await generateAllocations(teamId, new Date(), Math.max(DEFAULT_WEEKS, span)), reason);
 }
 
 /** After an away span changes: re-plan open weeks, then refresh day bumps on frozen/override weeks inside the span. */
-export async function applyAwayChange(fromWeek: string, toWeek: string, reason: string) {
-  await rebalanceSchedule(reason);
-  const ids = await db.select({ id: weekAllocations.id }).from(weekAllocations).where(and(gte(weekAllocations.weekStart, fromWeek), lte(weekAllocations.weekStart, toWeek)));
-  await recomputeBumps(ids.map((r) => r.id));
+export async function applyAwayChange(teamId: string | null, fromWeek: string, toWeek: string, reason: string) {
+  if (!teamId) return;
+  await rebalanceSchedule(teamId, reason);
+  const ids = await db.select({ id: weekAllocations.id }).from(weekAllocations).where(and(eq(weekAllocations.teamId, teamId), gte(weekAllocations.weekStart, fromWeek), lte(weekAllocations.weekStart, toWeek)));
+  await recomputeBumps(teamId, ids.map((r) => r.id));
 }
 
-export async function recomputeBumps(allocationIds: string[]) {
+export async function recomputeBumps(teamId: string, allocationIds: string[]) {
   if (!allocationIds.length) return;
   const [ctx, allocs, links] = await Promise.all([
-    loadContext(),
+    loadContext(teamId),
     db.select({ id: weekAllocations.id, weekStart: weekAllocations.weekStart }).from(weekAllocations).where(inArray(weekAllocations.id, allocationIds)),
     db.select().from(allocationEmployees).where(inArray(allocationEmployees.allocationId, allocationIds)),
   ]);
@@ -226,18 +231,18 @@ export async function recomputeBumps(allocationIds: string[]) {
 export type MemberResult = { ok: true } | { ok: false; status: number; error: string; needsConfirm?: boolean };
 
 /** Admin manual edit: add someone to a week's WFH list, or move them back to office (warns when seats overflow). */
-export async function setWeekMember(weekStartInput: string, employeeId: string, action: "add" | "remove", force = false): Promise<MemberResult> {
+export async function setWeekMember(teamId: string, weekStartInput: string, employeeId: string, action: "add" | "remove", force = false): Promise<MemberResult> {
   const weekStart = toDay(startOfWeek(parseISO(weekStartInput), WEEK_OPTS));
   if (weekStart < currentWeekStart()) return { ok: false, status: 400, error: "Cannot edit past weeks" };
 
-  const ctx = await loadContext();
+  const ctx = await loadContext(teamId);
   const emp = [...ctx.rotating, ...ctx.wfo, ...ctx.permWfh].find((e) => e.id === employeeId);
   if (!emp) return { ok: false, status: 404, error: "Active planned employee not found" };
   if (emp.wfhType === "permanent_wfh") return { ok: false, status: 400, error: `${emp.name} is always WFH` };
   const away = awayIn(ctx, weekStart);
   if (away.has(employeeId)) return { ok: false, status: 400, error: `${emp.name} is away that week` };
 
-  const [week] = await db.select().from(weekAllocations).where(eq(weekAllocations.weekStart, weekStart)).limit(1);
+  const [week] = await db.select().from(weekAllocations).where(and(eq(weekAllocations.teamId, teamId), eq(weekAllocations.weekStart, weekStart))).limit(1);
   const links = week ? await db.select().from(allocationEmployees).where(eq(allocationEmployees.allocationId, week.id)) : [];
   const wfh = new Set(links.map((l) => l.employeeId));
 
@@ -250,7 +255,7 @@ export async function setWeekMember(weekStartInput: string, employeeId: string, 
 
   const allocationId = week?.id ?? nanoid();
   const ops: BatchItem<"sqlite">[] = [];
-  if (!week) ops.push(db.insert(weekAllocations).values({ id: allocationId, weekStart, weekEnd: toDay(endOfWeek(parseISO(weekStart), WEEK_OPTS)), weekNumber: (Math.abs(differenceInCalendarWeeks(parseISO(weekStart), parseISO(currentWeekStart()))) % ctx.cycle) + 1, isOverride: true }));
+  if (!week) ops.push(db.insert(weekAllocations).values({ id: allocationId, teamId, weekStart, weekEnd: toDay(endOfWeek(parseISO(weekStart), WEEK_OPTS)), weekNumber: (Math.abs(differenceInCalendarWeeks(parseISO(weekStart), parseISO(currentWeekStart()))) % ctx.cycle) + 1, isOverride: true }));
   else ops.push(db.update(weekAllocations).set({ isOverride: true }).where(eq(weekAllocations.id, allocationId)));
 
   if (action === "add") { ops.push(db.insert(allocationEmployees).values({ id: nanoid(), allocationId, employeeId })); wfh.add(employeeId); }
@@ -264,11 +269,11 @@ export async function setWeekMember(weekStartInput: string, employeeId: string, 
   return { ok: true };
 }
 
-export async function getAllocationsForMonth(year: number, month: number): Promise<WeekAllocation[]> {
+export async function getAllocationsForMonth(teamId: string, year: number, month: number): Promise<WeekAllocation[]> {
   const startStr = toDay(startOfWeek(new Date(year, month, 1), WEEK_OPTS));
   const endStr = toDay(endOfWeek(new Date(year, month + 1, 0), WEEK_OPTS));
 
-  const allocations = await db.select().from(weekAllocations).where(and(gte(weekAllocations.weekStart, startStr), lte(weekAllocations.weekStart, endStr))).orderBy(asc(weekAllocations.weekStart));
+  const allocations = await db.select().from(weekAllocations).where(and(eq(weekAllocations.teamId, teamId), gte(weekAllocations.weekStart, startStr), lte(weekAllocations.weekStart, endStr))).orderBy(asc(weekAllocations.weekStart));
   if (!allocations.length) return [];
 
   const ids = allocations.map((a) => a.id);
@@ -295,8 +300,10 @@ export async function swapEmployees(allocationId1: string, employeeId1: string, 
 
   const [links, weeks] = await Promise.all([
     db.select().from(allocationEmployees).where(inArray(allocationEmployees.allocationId, [allocationId1, allocationId2])),
-    db.select({ id: weekAllocations.id, weekStart: weekAllocations.weekStart }).from(weekAllocations).where(inArray(weekAllocations.id, [allocationId1, allocationId2])),
+    db.select({ id: weekAllocations.id, weekStart: weekAllocations.weekStart, teamId: weekAllocations.teamId }).from(weekAllocations).where(inArray(weekAllocations.id, [allocationId1, allocationId2])),
   ]);
+  const teamId = weeks[0]?.teamId;
+  if (!teamId || weeks.some((w) => w.teamId !== teamId)) return { success: false, error: "Both weeks must belong to the same team" };
   const has = (allocationId: string, employeeId: string) => links.some((l) => l.allocationId === allocationId && l.employeeId === employeeId);
   if (!has(allocationId1, employeeId1) || !has(allocationId2, employeeId2)) return { success: false, error: "Employee is no longer assigned to that week" };
   if (has(allocationId1, employeeId2)) return { success: false, error: "Employee already assigned to this week" };
@@ -316,10 +323,12 @@ export async function swapEmployees(allocationId1: string, employeeId1: string, 
       { id: nanoid(), employeeId: employeeId2, message: `Your WFH week moved from ${weekOf(allocationId2)} to ${weekOf(allocationId1)} (swap).` },
     ]),
   ]);
-  await recomputeBumps([allocationId1, allocationId2]);
+  await recomputeBumps(teamId, [allocationId1, allocationId2]);
   return { success: true };
 }
 
-export async function clearAllocations(): Promise<void> {
-  await db.batch([db.delete(dayBumps), db.delete(swapHistory), db.delete(allocationEmployees), db.delete(weekAllocations)]);
+export async function clearAllocations(teamId: string): Promise<void> {
+  const ids = (await db.select({ id: weekAllocations.id }).from(weekAllocations).where(eq(weekAllocations.teamId, teamId))).map((r) => r.id);
+  if (!ids.length) return;
+  await db.batch([db.delete(swapRequests).where(or(inArray(swapRequests.initiatorAllocationId, ids), inArray(swapRequests.targetAllocationId, ids))), db.delete(dayBumps).where(inArray(dayBumps.allocationId, ids)), db.delete(swapHistory).where(inArray(swapHistory.allocationId, ids)), db.delete(allocationEmployees).where(inArray(allocationEmployees.allocationId, ids)), db.delete(weekAllocations).where(inArray(weekAllocations.id, ids))]);
 }

@@ -2,17 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { settings } from "@/lib/schema";
 import { eq } from "drizzle-orm";
-import { isAdmin } from "@/lib/auth-utils";
-import { rebalanceSchedule } from "@/lib/allocation-engine";
+import { deny, getActor } from "@/lib/auth-utils";
+import { getSettings, rebalanceSchedule } from "@/lib/allocation-engine";
 
 export async function GET() {
   try {
-    const result = await db.select().from(settings).limit(1);
-    if (result.length === 0) {
-      const newSettings = await db.insert(settings).values({ availableSeats: 8, wfhPerWeek: 2, weekCycleLength: 5 }).returning();
-      return NextResponse.json(newSettings[0]);
-    }
-    return NextResponse.json(result[0]);
+    const actor = await getActor();
+    if (!actor) return deny("Unauthorized", 401);
+    if (!actor.viewTeamId) return NextResponse.json({ error: "No team access" }, { status: 404 });
+    return NextResponse.json(await getSettings(actor.viewTeamId));
   } catch {
     return NextResponse.json({ error: "Failed to fetch settings" }, { status: 500 });
   }
@@ -20,24 +18,20 @@ export async function GET() {
 
 export async function PUT(request: NextRequest) {
   try {
-    if (!(await isAdmin())) return NextResponse.json({ error: "Admin access required" }, { status: 403 });
-    const body = await request.json();
-    const { availableSeats, wfhPerWeek, weekCycleLength } = body;
+    const actor = await getActor();
+    if (!actor?.viewTeamId || !actor.canManage(actor.viewTeamId)) return deny();
+    const teamId = actor.viewTeamId;
+    const { availableSeats, wfhPerWeek, weekCycleLength } = await request.json();
 
-    const existing = await db.select().from(settings).limit(1);
-    if (existing.length === 0) {
-      const newSettings = await db.insert(settings).values({ availableSeats, wfhPerWeek, weekCycleLength }).returning();
-      return NextResponse.json(newSettings[0]);
-    }
-
-    const updated = await db.update(settings).set({
+    const existing = await getSettings(teamId);
+    const [updated] = await db.update(settings).set({
       ...(availableSeats !== undefined && { availableSeats }),
       ...(wfhPerWeek !== undefined && { wfhPerWeek }),
       ...(weekCycleLength !== undefined && { weekCycleLength }),
-    }).where(eq(settings.id, existing[0].id)).returning();
+    }).where(eq(settings.id, existing.id)).returning();
 
-    if (updated[0].availableSeats !== existing[0].availableSeats) await rebalanceSchedule(`seats changed to ${updated[0].availableSeats}`).catch(console.error);
-    return NextResponse.json(updated[0]);
+    if (updated.availableSeats !== existing.availableSeats) await rebalanceSchedule(teamId, `seats changed to ${updated.availableSeats}`).catch(console.error);
+    return NextResponse.json(updated);
   } catch {
     return NextResponse.json({ error: "Failed to update settings" }, { status: 500 });
   }

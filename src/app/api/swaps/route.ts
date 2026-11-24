@@ -2,9 +2,13 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { swapHistory, employees, weekAllocations } from "@/lib/schema";
 import { eq, desc } from "drizzle-orm";
+import { deny, getActor } from "@/lib/auth-utils";
 
 export async function GET() {
   try {
+    const actor = await getActor();
+    if (!actor) return deny("Unauthorized", 401);
+    if (!actor.viewTeamId) return NextResponse.json([]);
     const swaps = await db.select({
       id: swapHistory.id,
       allocationId: swapHistory.allocationId,
@@ -15,7 +19,8 @@ export async function GET() {
       weekEnd: weekAllocations.weekEnd,
       weekNumber: weekAllocations.weekNumber,
     }).from(swapHistory)
-      .leftJoin(weekAllocations, eq(swapHistory.allocationId, weekAllocations.id))
+      .innerJoin(weekAllocations, eq(swapHistory.allocationId, weekAllocations.id))
+      .where(eq(weekAllocations.teamId, actor.viewTeamId))
       .orderBy(desc(swapHistory.swappedAt));
 
     const allEmps = await db.select({ id: employees.id, name: employees.name }).from(employees);

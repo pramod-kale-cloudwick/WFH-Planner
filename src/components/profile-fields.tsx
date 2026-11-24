@@ -31,7 +31,7 @@ export function FieldError({ id, message }: { id?: string; message?: string }) {
 /** WFH type, badge colour and fixed days, with type-aware rules shared by onboarding and the employee form. */
 export function PreferenceFields({ value, onChange, errors, typeNotice, needsApproval = true }: { value: Preferences; onChange: (patch: Partial<Preferences>) => void; errors: FieldErrors; typeNotice?: ReactNode; needsApproval?: boolean }) {
   const { wfhType, fixedDays, color } = value, kind = fixedDayKind(wfhType), atLimit = fixedDays.length >= WEEKDAY_LIST.length - 1;
-  const hint = wfhType === "spectator" && needsApproval ? `${TYPE_LABELS.spectator.hint}. Needs admin approval; you stay Rotating until then` : TYPE_LABELS[wfhType].hint;
+  const hint = wfhType === "spectator" && needsApproval ? `${TYPE_LABELS.spectator.hint}. Needs super admin approval; you stay Rotating until then` : TYPE_LABELS[wfhType].hint;
   const copy = DAY_COPY[kind];
   // Fixed days flip meaning between office and WFH, so switching across kinds clears them
   const setType = (type: WfhType) => onChange({ wfhType: type, ...((type === "spectator" || fixedDayKind(type) !== kind) && { fixedDays: [] }) });

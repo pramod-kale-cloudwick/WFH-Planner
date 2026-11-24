@@ -3,7 +3,7 @@ import type { WfhType, WeekDay } from "@/types";
 export const WEEKDAY_LIST: WeekDay[] = ["monday", "tuesday", "wednesday", "thursday", "friday"];
 export const WFH_TYPES: WfhType[] = ["rotating", "permanent_wfh", "permanent_wfo", "spectator"];
 export const WFH_TYPE_LABELS: Record<WfhType, string> = { rotating: "Rotating", permanent_wfh: "Permanent WFH", permanent_wfo: "Permanent WFO", spectator: "Spectator" };
-export const LIMITS = { name: 50, designation: 60, email: 254 } as const;
+export const LIMITS = { name: 50, designation: 60, email: 254, team: 40 } as const;
 
 type Field = "name" | "email" | "designation" | "wfhType" | "fixedDays" | "color";
 export type FieldErrors = Partial<Record<Field, string>>;

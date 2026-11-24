@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { ArrowRightLeft, Check, X, Clock, Trash2, Loader2 } from "lucide-react";
-import { useSwapRequests, useEmployees } from "@/lib/hooks";
+import { useSwapRequests, useEmployees, useMe } from "@/lib/hooks";
 import { workWeek } from "@/lib/utils";
 import type { SwapRequest } from "@/types";
 
@@ -25,7 +25,7 @@ export default function SwapRequestsPage() {
   const { data: session } = useSession();
   const { requests, isLoading, mutate } = useSwapRequests();
   const { employees } = useEmployees();
-  const isAdmin = session?.user?.isAdmin ?? false;
+  const { canManage: isAdmin } = useMe();
   const userEmail = session?.user?.email;
   const currentUser = employees.find((e) => e.email === userEmail);
   const [pending, setPending] = useState<{ id: string; action: PendingAction } | null>(null);

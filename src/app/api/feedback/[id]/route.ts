@@ -3,13 +3,13 @@ import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import { feedback, notifications } from "@/lib/schema";
-import { isAdmin } from "@/lib/auth-utils";
+import { deny, getActor } from "@/lib/auth-utils";
 
 const LABEL = { feedback: "feedback", feature: "feature request", bug: "bug report" } as const;
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    if (!(await isAdmin())) return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+    if (!(await getActor())?.isSuperAdmin) return deny("Super admin access required");
     const [{ id }, { status }] = await Promise.all([params, request.json()]);
     if (status !== "open" && status !== "resolved") return NextResponse.json({ error: "Invalid status" }, { status: 400 });
 

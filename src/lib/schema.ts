@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, primaryKey, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, primaryKey, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { relations } from "drizzle-orm";
 
 // NextAuth required tables
@@ -37,6 +37,12 @@ export const verificationTokens = sqliteTable("verificationToken", {
 }, (vt) => [primaryKey({ columns: [vt.identifier, vt.token] })]);
 
 // App tables
+export const teams = sqliteTable("teams", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+});
+
 export const employees = sqliteTable("employees", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -46,11 +52,18 @@ export const employees = sqliteTable("employees", {
   fixedDays: text("fixed_days").default("[]"),
   rotationOrder: integer("rotation_order").notNull().default(0),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
-  isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false),
   spectatorRequested: integer("spectator_requested", { mode: "boolean" }).notNull().default(false),
   color: text("color"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-});
+  teamId: text("team_id").references(() => teams.id),
+  role: text("role", { enum: ["super_admin", "lead", "employee"] }).notNull().default("employee"),
+}, (t) => [index("employees_team_idx").on(t.teamId)]);
+
+// Teams a spectator may view; granted by the super admin only
+export const spectatorAccess = sqliteTable("spectator_access", {
+  employeeId: text("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  teamId: text("team_id").notNull().references(() => teams.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.employeeId, t.teamId] })]);
 
 export const weekAllocations = sqliteTable("week_allocations", {
   id: text("id").primaryKey(),
@@ -59,7 +72,8 @@ export const weekAllocations = sqliteTable("week_allocations", {
   weekNumber: integer("week_number").notNull(),
   isOverride: integer("is_override", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-});
+  teamId: text("team_id").references(() => teams.id),
+}, (t) => [index("week_allocations_team_week_idx").on(t.teamId, t.weekStart)]);
 
 export const allocationEmployees = sqliteTable("allocation_employees", {
   id: text("id").primaryKey(),
@@ -72,7 +86,8 @@ export const settings = sqliteTable("settings", {
   availableSeats: integer("available_seats").notNull().default(8),
   wfhPerWeek: integer("wfh_per_week").notNull().default(2),
   weekCycleLength: integer("week_cycle_length").notNull().default(5),
-});
+  teamId: text("team_id").references(() => teams.id),
+}, (t) => [uniqueIndex("settings_team_unique").on(t.teamId)]);
 
 export const swapHistory = sqliteTable("swap_history", {
   id: text("id").primaryKey(),
@@ -123,7 +138,8 @@ export const dateAnnotations = sqliteTable("date_annotations", {
   message: text("message").notNull(),
   authorId: text("author_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-});
+  teamId: text("team_id").references(() => teams.id),
+}, (t) => [index("date_annotations_team_idx").on(t.teamId, t.date)]);
 
 export const swapRequests = sqliteTable("swap_requests", {
   id: text("id").primaryKey(),

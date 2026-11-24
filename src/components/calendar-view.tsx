@@ -15,7 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ChevronLeft, ChevronRight, RefreshCw, CalendarDays, MessageCircle, X, Send, Loader2, House, Repeat, Pin, Building2, Plane, type LucideIcon } from "lucide-react";
 import { cn, workWeek } from "@/lib/utils";
 import { fixedDayKind, WEEKDAY_LIST } from "@/lib/employee-validation";
-import { useEmployees, useAllocations, useAnnotations, useCalendarMode, useSettings, useAway } from "@/lib/hooks";
+import { useEmployees, useAllocations, useAnnotations, useCalendarMode, useSettings, useAway, useMe } from "@/lib/hooks";
 import { awaySpan } from "@/components/away-dialog";
 import type { WeekAllocation, Employee, WeekDay, DateAnnotation, DayBump, PlanType } from "@/types";
 
@@ -67,7 +67,7 @@ interface CalendarViewProps {
 
 export function CalendarView({ onSwapComplete }: CalendarViewProps) {
   const { data: session } = useSession();
-  const isAdmin = session?.user?.isAdmin ?? false;
+  const { canManage: isAdmin } = useMe();
   const userEmail = session?.user?.email;
   const [currentDate, setCurrentDate] = useState(new Date());
 

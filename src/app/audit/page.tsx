@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { useSession } from "next-auth/react";
 import { format, formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { Header } from "@/components/header";
@@ -12,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Undo2, ArrowLeftRight, History, Loader2 } from "lucide-react";
 import { workWeek } from "@/lib/utils";
+import { useMe } from "@/lib/hooks";
 
 interface SwapRecord {
   id: string;
@@ -27,11 +27,10 @@ interface SwapRecord {
 }
 
 export default function AuditPage() {
-  const { data: session } = useSession();
   const [swaps, setSwaps] = useState<SwapRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [undoing, setUndoing] = useState<string | null>(null);
-  const isAdmin = session?.user?.isAdmin ?? false;
+  const { canManage: isAdmin } = useMe();
 
   const fetchSwaps = useCallback(async () => {
     try {

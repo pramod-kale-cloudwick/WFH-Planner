@@ -6,14 +6,16 @@ import { toast } from "sonner";
 import { Header } from "@/components/header";
 import { EmployeeForm } from "@/components/employee-form";
 import { AwayDialog, awaySpan } from "@/components/away-dialog";
-import { useAway } from "@/lib/hooks";
+import { SpectatorAccess } from "@/components/spectator-access";
+import { useAway, useMe, useTeams } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Loader2, Trash2 } from "lucide-react";
-import type { Employee, WfhType } from "@/types";
+import type { Employee, Role, WfhType } from "@/types";
 
 const wfhTypeLabels: Record<WfhType, string> = { rotating: "Rotating", permanent_wfh: "Permanent WFH", permanent_wfo: "Permanent WFO", spectator: "Spectator" };
+const ROLE_LABELS: Record<Role, string> = { super_admin: "Super admin", lead: "Lead", employee: "Employee" };
 const wfhTypeColors: Record<WfhType, string> = { rotating: "bg-blue-500/20 text-blue-400", permanent_wfh: "bg-green-500/20 text-green-400", permanent_wfo: "bg-orange-500/20 text-orange-400", spectator: "bg-zinc-500/20 text-zinc-400" };
 
 export default function EmployeesPage() {
@@ -21,7 +23,8 @@ export default function EmployeesPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const isAdmin = session?.user?.isAdmin ?? false;
+  const { canManage: isAdmin, isSuperAdmin } = useMe();
+  const { teams } = useTeams();
   const userEmail = session?.user?.email;
   const { away, mutate: mutateAway } = useAway();
 
@@ -34,7 +37,10 @@ export default function EmployeesPage() {
 
   useEffect(() => { fetchEmployees(); }, [fetchEmployees]);
 
-  const canEdit = (emp: Employee) => isAdmin || emp.email === userEmail;
+  // Leads manage their team but never the super admin's record
+  const canManage = (emp: Employee) => isAdmin && (isSuperAdmin || emp.role !== "super_admin");
+  const canEdit = (emp: Employee) => canManage(emp) || emp.email === userEmail;
+  const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? "Unknown team";
 
   const handleDelete = async (id: string, name: string) => {
     toast.warning(`Delete ${name}?`, {
@@ -48,16 +54,6 @@ export default function EmployeesPage() {
         } catch { toast.error("Failed to delete employee"); } finally { setDeletingId(null); }
       }},
     });
-  };
-
-  const decideSpectator = async (emp: Employee, approve: boolean) => {
-    setDeletingId(`spectator:${emp.id}`);
-    try {
-      const res = await fetch(`/api/employees/${emp.id}/spectator`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ approve }) });
-      if (!res.ok) { toast.error((await res.json()).error ?? "Failed to update request"); return; }
-      await fetchEmployees();
-      toast.success(approve ? `${emp.name} is now a spectator` : `Declined ${emp.name}'s Spectator request`);
-    } catch { toast.error("Failed to update request"); } finally { setDeletingId(null); }
   };
 
   const formatFixedDays = (days: string[]) => {
@@ -96,17 +92,20 @@ export default function EmployeesPage() {
               <TableBody>
                 {employees.map((emp) => { const periods = away.filter((p) => p.employeeId === emp.id); return (
                   <TableRow key={emp.id} className={`transition-colors duration-200 ${emp.email === userEmail ? "bg-primary/5" : ""}`}>
-                    <TableCell className="font-medium">{emp.name} {emp.email === userEmail && <Badge variant="outline" className="ml-2 text-xs">You</Badge>}</TableCell>
+                    <TableCell className="font-medium">{emp.name} {emp.email === userEmail && <Badge variant="outline" className="ml-2 text-xs">You</Badge>}{emp.role !== "employee" && <Badge variant="secondary" className="ml-2 text-xs">{ROLE_LABELS[emp.role]}</Badge>}</TableCell>
                     <TableCell>{emp.designation}</TableCell>
                     <TableCell>
                       <Badge variant="secondary" className={wfhTypeColors[emp.wfhType]}>{wfhTypeLabels[emp.wfhType]}</Badge>
                       {emp.spectatorRequested && (
                         <div className="mt-1 flex items-center gap-1">
                           <Badge variant="outline" className="border-dashed text-zinc-400">Spectator requested</Badge>
-                          {isAdmin && <>
-                            <Button size="sm" variant="outline" className="h-6 px-2 text-xs" disabled={deletingId === `spectator:${emp.id}`} onClick={() => decideSpectator(emp, true)}>Approve</Button>
-                            <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" disabled={deletingId === `spectator:${emp.id}`} onClick={() => decideSpectator(emp, false)}>Reject</Button>
-                          </>}
+                          {isSuperAdmin && <SpectatorAccess employee={emp} onDone={fetchEmployees} />}
+                        </div>
+                      )}
+                      {emp.wfhType === "spectator" && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          {emp.spectatorTeamIds?.length ? emp.spectatorTeamIds.map((id) => <Badge key={id} variant="outline" className="text-[10px]">{teamName(id)}</Badge>) : <span className="text-xs text-muted-foreground">No team access</span>}
+                          {isSuperAdmin && <SpectatorAccess employee={emp} onDone={fetchEmployees} />}
                         </div>
                       )}
                     </TableCell>
@@ -126,8 +125,8 @@ export default function EmployeesPage() {
                     <TableCell>
                       <div className="flex items-center gap-1">
                         {canEdit(emp) && <EmployeeForm onSuccess={fetchEmployees} initialData={emp} mode="inline" isSelfEdit={emp.email === userEmail} />}
-                        {isAdmin && emp.isActive && emp.wfhType !== "spectator" && <AwayDialog employee={emp} periods={periods} onChange={() => mutateAway()} />}
-                        {isAdmin && emp.email !== userEmail && (
+                        {canManage(emp) && emp.isActive && emp.wfhType !== "spectator" && <AwayDialog employee={emp} periods={periods} onChange={() => mutateAway()} />}
+                        {canManage(emp) && emp.email !== userEmail && (
                           <Button variant="ghost" size="icon" disabled={deletingId === emp.id} onClick={() => handleDelete(emp.id, emp.name)} className="h-8 w-8 text-destructive hover:text-destructive">
                             {deletingId === emp.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                           </Button>

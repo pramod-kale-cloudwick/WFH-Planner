@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import { Header } from "@/components/header";
+import { TeamsCard } from "@/components/teams-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,15 +12,15 @@ import { Separator } from "@/components/ui/separator";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { RefreshCw, Save } from "lucide-react";
 import type { Settings, Employee } from "@/types";
+import { useMe } from "@/lib/hooks";
 
 export default function SettingsPage() {
-  const { data: session } = useSession();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
-  const isAdmin = session?.user?.isAdmin ?? false;
+  const { canManage: isAdmin, isSuperAdmin } = useMe();
 
   const fetchData = useCallback(async () => {
     const [settingsRes, empRes] = await Promise.all([fetch("/api/settings"), fetch("/api/employees")]);
@@ -130,6 +130,8 @@ export default function SettingsPage() {
               </AlertDialog>
             </div>
           )}
+
+          {isSuperAdmin && <TeamsCard />}
 
           <Card>
             <CardHeader>
