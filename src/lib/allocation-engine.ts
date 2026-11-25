@@ -78,7 +78,7 @@ function planBumps(ctx: Ctx, allocationId: string, weekStart: string, wfhIds: st
 
 /**
  * Rebuilds WFH weeks from `startDate` for `weeksCount` weeks and returns who gained/lost WFH weeks.
- * - Rotating employees go WFH only while every weekday stays at full seats (fixed days counted); extra heads on a day get a 1-day bump.
+ * - Rotating employees go WFH while the week's office headcount stays at full seats (fixed WFH days don't count); extra heads on a day get a 1-day bump.
  * - Rotation is a pure alphabetical cycle: each week continues after the alphabetically-last person of the
  *   previous week's block, so joiners/leavers fall into place by name (a,b,d,e + c => a,b,c,d,e).
  * - Swapped/edited (override) weeks and weeks up to FREEZE_WEEKS ahead are kept; overrides consume a normal slot.
@@ -127,13 +127,13 @@ export async function generateAllocations(teamId: string, startDate: Date, weeks
   const skipSlot = () => { if (n) pointer = (pointer + wfhPerWeek) % n; };
   const applyLocked = (weekStart: string, w: { isOverride: boolean; empIds: string[] }) => (w.isOverride ? skipSlot() : continueAfter(weekStart, w.empIds));
   for (const [weekStart, w] of byWeek) if (weekStart < weeks[0].start) applyLocked(weekStart, w);
-  // Walks the ring from the pointer, away people consume their turn (lapse); stops before a pick would leave any weekday below seats, so that person leads next week
+  // Walks the ring from the pointer, away people consume their turn (lapse); stops before a pick would leave the week's office headcount below seats, so that person leads next week.
+  // Fixed WFH days are ignored here so they never cost rotating people their turn
   const pickWeek = (weekStart: string) => {
     const away = awayIn(ctx, weekStart), picked = new Set<string>();
-    const filled = () => WEEKDAYS.every((day) => dayHeadcount(ctx, day, picked, away) >= ctx.seats);
     for (let s = 0; s < n; s++) {
       const e = rotating[pointer];
-      if (!away.has(e.id)) { picked.add(e.id); if (!filled()) { picked.delete(e.id); break; } }
+      if (!away.has(e.id)) { picked.add(e.id); if (officeHeadcount(ctx, picked, away) < ctx.seats) { picked.delete(e.id); break; } }
       pointer = (pointer + 1) % n;
     }
     return [...picked];

@@ -141,7 +141,7 @@ export default function SettingsPage() {
               <p><strong>WFH slots</strong> = rotating employees minus seats left after permanent WFO employees.</p>
               <p><strong>Rotating employees</strong> cycle alphabetically; whoever was home least recently goes next. New joiners slot in by name.</p>
               <p><strong>Permanent WFH/WFO</strong> employees are excluded from rotation. Permanent WFH people can have fixed office days.</p>
-              <p><strong>Fixed WFH days</strong> (rotating and permanent WFO) keep someone home on those days every week, which frees their seat.</p>
+              <p><strong>Fixed WFH days</strong> (rotating and permanent WFO) keep someone home on those days every week. They never reduce how many rotating people get their WFH week.</p>
               <p><strong>Fixed office days</strong> of permanent WFH people are honoured; if seats overflow, an in-office colleague gets that single day as WFH.</p>
               <p><strong>Auto-adjust</strong> re-plans from the week after next when people join, leave, change type or seats change. Affected people are notified.</p>
               <p><strong>Swaps and admin edits</strong> lock that week so re-plans keep them.</p>
