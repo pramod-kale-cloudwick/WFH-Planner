@@ -59,7 +59,7 @@ export default function SwapRequestsPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <main className="flex-1 container mx-auto px-4 py-6">
+      <main className="flex-1 container mx-auto px-3 sm:px-4 py-4 sm:py-6">
         <div className="mb-6">
           <div className="flex items-center gap-3">
             <ArrowRightLeft className="h-6 w-6 text-muted-foreground" />
@@ -144,7 +144,7 @@ function RequestCard({ request, currentUserId, isAdmin, onAction, onDelete, show
   return (
     <Card className="transition-all duration-200 hover:shadow-md">
       <CardHeader className="pb-2">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base flex items-center gap-2">
             <span className="font-medium">{request.initiatorName}</span>
             <ArrowRightLeft className="h-4 w-4 text-muted-foreground" />
@@ -157,7 +157,7 @@ function RequestCard({ request, currentUserId, isAdmin, onAction, onDelete, show
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">Requested {format(new Date(request.createdAt), "MMM d, h:mm a")}</span>
           <div className="flex gap-2">
             {canAct && (

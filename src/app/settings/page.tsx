@@ -57,7 +57,7 @@ export default function SettingsPage() {
   if (loading || !settings) return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <main className="flex-1 container mx-auto px-4 py-6">
+      <main className="flex-1 container mx-auto px-3 sm:px-4 py-4 sm:py-6">
         <div className="text-center py-12 text-muted-foreground">Loading...</div>
       </main>
     </div>
@@ -66,7 +66,7 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <main className="flex-1 container mx-auto px-4 py-6 max-w-2xl">
+      <main className="flex-1 container mx-auto px-3 sm:px-4 py-4 sm:py-6 max-w-2xl">
         <div className="mb-6">
           <h1 className="text-2xl font-bold">Settings</h1>
           <p className="text-muted-foreground">{isAdmin ? "Configure WFH allocation parameters" : "View WFH allocation parameters (admin-only editing)"}</p>
@@ -79,7 +79,7 @@ export default function SettingsPage() {
               <CardDescription>Configure office capacity and rotation cycle</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="seats">Available Office Seats</Label>
                   <Input id="seats" type="number" min={1} value={settings.availableSeats} onChange={(e) => setSettings({ ...settings, availableSeats: parseInt(e.target.value) || 1 })} disabled={!isAdmin} />
@@ -92,7 +92,7 @@ export default function SettingsPage() {
 
               <Separator />
 
-              <div className="grid grid-cols-3 gap-4 text-center">
+              <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center">
                 <div className="p-3 rounded-lg bg-muted">
                   <p className="text-2xl font-bold">{rotatingCount}</p>
                   <p className="text-xs text-muted-foreground">Rotating Employees</p>
@@ -111,7 +111,7 @@ export default function SettingsPage() {
           </Card>
 
           {isAdmin && (
-            <div className="flex gap-4">
+            <div className="flex flex-wrap gap-3 sm:gap-4">
               <Button onClick={handleSave} disabled={saving}><Save className="h-4 w-4 mr-2" />{saving ? "Saving..." : "Save Settings"}</Button>
               <AlertDialog>
                 <AlertDialogTrigger disabled={regenerating} className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium border bg-background shadow-xs hover:bg-accent h-9 px-4 py-2 transition-all duration-200 disabled:pointer-events-none disabled:opacity-50">

@@ -9,16 +9,28 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { FeedbackDialog } from "@/components/feedback-dialog";
 import { TeamSwitcher } from "@/components/team-switcher";
 import { useTheme } from "next-themes";
-import { Users, Settings, LogOut, Home, Bell, MessageCircle, History, ArrowRightLeft, CalendarClock, Compass, Moon, Sun } from "lucide-react";
+import { toast } from "sonner";
+import { Users, Settings, LogOut, Home, Bell, BellOff, BellRing, MessageCircle, History, ArrowRightLeft, CalendarClock, Compass, Moon, Sun, Menu } from "lucide-react";
 import { useSwapRequests, useEmployees, useMe } from "@/lib/hooks";
+import { usePushNotifications } from "@/lib/use-push";
 import { startTour } from "@/lib/product-tour";
+import { cn } from "@/lib/utils";
 import type { DateAnnotation, ScheduleNotification, SwapRequest } from "@/types";
 
 type BellItem = (DateAnnotation & { kind: "note" }) | (ScheduleNotification & { kind: "schedule" });
 const noopSubscribe = () => () => {};
+const NAV = [
+  { href: "/", label: "Dashboard", Icon: Home, tour: "nav-dashboard" },
+  { href: "/employees", label: "Employees", Icon: Users, tour: "nav-employees" },
+  { href: "/settings", label: "Settings", Icon: Settings, tour: "nav-settings" },
+  { href: "/audit", label: "Audit", Icon: History, tour: "nav-audit" },
+  { href: "/swap-requests", label: "Swaps", Icon: ArrowRightLeft, tour: "nav-swaps" },
+] as const;
+const PUSH_HINTS = { "ios-install": "On iPhone, tap Share → Add to Home Screen, then open the app to turn on alerts.", denied: "Notifications are blocked. Allow them for this site in browser settings." } as const;
 
 export function Header() {
   const { data: session } = useSession();
@@ -33,6 +45,8 @@ export function Header() {
   const { canManage: isAdmin, isSuperAdmin } = useMe();
   const currentUser = employees.find((e) => e.email === session?.user?.email);
   const isDark = (resolvedTheme ?? theme) === "dark";
+  const push = usePushNotifications();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // Count pending swap requests for current user
   const pendingSwapCount = swapRequests.filter((r: SwapRequest) => (r.status === "pending_target" && r.targetId === currentUser?.id) || (r.status === "pending_admin" && isAdmin)).length;
@@ -52,36 +66,38 @@ export function Header() {
 
   const markAsRead = () => { localStorage.setItem("lastSeenNotification", new Date().toISOString()); setUnreadCount(0); };
   const handleTour = () => { if (pathname === "/") setTimeout(startTour, 200); else router.push("/?tour=1"); };
+  const handlePush = async () => {
+    if (push.state === "ios-install" || push.state === "denied") return toast.info(PUSH_HINTS[push.state], { duration: 8000 });
+    const wasOn = push.state === "on";
+    try { await push.toggle(); toast.success(wasOn ? "Friday WFH alerts turned off" : "You'll get next week's WFH list every Friday"); } catch { toast.error("Couldn't update notifications"); }
+  };
+  const navLink = ({ href, label, Icon, tour }: (typeof NAV)[number], mobile: boolean) => (
+    <Link key={href} href={href} data-tour={mobile ? undefined : tour} onClick={() => setMenuOpen(false)} className={cn("inline-flex items-center gap-2 rounded-lg font-medium transition-all duration-200 active:scale-95", mobile ? "px-3 py-2.5 text-base" : "px-3 py-1.5 text-sm", pathname === href ? "bg-muted" : "hover:bg-muted")}>
+      <Icon className="h-4 w-4" />{label}
+      {href === "/swap-requests" && pendingSwapCount > 0 && <Badge className="h-5 px-1.5 text-[10px] bg-yellow-500 text-yellow-950">{pendingSwapCount}</Badge>}
+    </Link>
+  );
 
   return (
-    <header className="border-b border-border bg-card">
-      <div className="container mx-auto px-4 h-14 flex items-center justify-between">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center gap-2 font-semibold text-lg transition-opacity duration-200 hover:opacity-80">
+    <header className="sticky top-0 z-40 border-b border-border bg-card pt-[env(safe-area-inset-top)]">
+      <div className="container mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 lg:gap-6 min-w-0">
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetTrigger aria-label="Open menu" className="md:hidden p-2 -ml-1 rounded-lg hover:bg-muted transition-colors"><Menu className="h-5 w-5" /></SheetTrigger>
+            <SheetContent side="left" className="w-72 pt-[env(safe-area-inset-top)]">
+              <SheetHeader><SheetTitle className="flex items-center gap-2"><img src="/favicon.png" alt="" width={24} height={24} className="rounded" />WFH Planner</SheetTitle></SheetHeader>
+              <nav className="flex flex-col gap-1 px-2">{NAV.map((n) => navLink(n, true))}</nav>
+              <div className="px-4 sm:hidden"><TeamSwitcher /></div>
+            </SheetContent>
+          </Sheet>
+          <Link href="/" className="flex items-center gap-2 font-semibold text-lg transition-opacity duration-200 hover:opacity-80 shrink-0">
             <img src="/favicon.png" alt="WFH Planner" width={28} height={28} className="rounded transition-transform duration-200 hover:scale-110" />
-            WFH Planner
+            <span className="hidden sm:inline">WFH Planner</span>
           </Link>
-          <nav className="flex items-center gap-1">
-            <Link href="/" data-tour="nav-dashboard" className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-lg hover:bg-muted transition-all duration-200 active:scale-95">
-              <Home className="h-4 w-4" />Dashboard
-            </Link>
-            <Link href="/employees" data-tour="nav-employees" className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-lg hover:bg-muted transition-all duration-200 active:scale-95">
-              <Users className="h-4 w-4" />Employees
-            </Link>
-            <Link href="/settings" data-tour="nav-settings" className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-lg hover:bg-muted transition-all duration-200 active:scale-95">
-              <Settings className="h-4 w-4" />Settings
-            </Link>
-            <Link href="/audit" data-tour="nav-audit" className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-lg hover:bg-muted transition-all duration-200 active:scale-95">
-              <History className="h-4 w-4" />Audit
-            </Link>
-            <Link href="/swap-requests" data-tour="nav-swaps" className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-lg hover:bg-muted transition-all duration-200 active:scale-95 relative">
-              <ArrowRightLeft className="h-4 w-4" />Swaps
-              {pendingSwapCount > 0 && <Badge className="h-5 px-1.5 text-[10px] bg-yellow-500 text-yellow-950">{pendingSwapCount}</Badge>}
-            </Link>
-          </nav>
+          <nav className="hidden md:flex items-center gap-1">{NAV.map((n) => navLink(n, false))}</nav>
         </div>
-        <div className="flex items-center gap-3">
-          <TeamSwitcher />
+        <div className="flex items-center gap-1 sm:gap-3">
+          <div className="hidden sm:block"><TeamSwitcher /></div>
           <FeedbackDialog isAdmin={isSuperAdmin} />
           <Popover onOpenChange={(open) => open && markAsRead()}>
             <PopoverTrigger data-tour="bell" className="relative p-2 rounded-full hover:bg-muted transition-colors">
@@ -92,7 +108,7 @@ export function Header() {
                 </span>
               )}
             </PopoverTrigger>
-            <PopoverContent className="w-80 p-0" align="end">
+            <PopoverContent className="w-[calc(100vw-1.5rem)] sm:w-80 p-0" align="end">
               <div className="p-3 border-b">
                 <h4 className="text-sm font-semibold">Notifications</h4>
                 <p className="text-xs text-muted-foreground">Schedule changes and calendar notes</p>
@@ -142,6 +158,12 @@ export function Header() {
               <DropdownMenuItem onClick={handleTour}>
                 <Compass className="mr-2 h-4 w-4" />Take a tour
               </DropdownMenuItem>
+              {!["loading", "unsupported"].includes(push.state) && (
+                <DropdownMenuItem disabled={push.busy} onClick={handlePush}>
+                  {push.state === "on" ? <BellOff className="mr-2 h-4 w-4" /> : <BellRing className="mr-2 h-4 w-4" />}
+                  {push.state === "on" ? "Turn off Friday alerts" : "Get Friday WFH alerts"}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => mounted && setTheme(isDark ? "light" : "dark")}>
                 {mounted && isDark ? <Sun className="mr-2 h-4 w-4" /> : <Moon className="mr-2 h-4 w-4" />}
                 {mounted && isDark ? "Light mode" : "Dark mode"}

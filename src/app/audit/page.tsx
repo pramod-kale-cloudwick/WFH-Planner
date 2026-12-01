@@ -64,7 +64,7 @@ export default function AuditPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <main className="flex-1 container mx-auto px-4 py-6">
+      <main className="flex-1 container mx-auto px-3 sm:px-4 py-4 sm:py-6">
         <div className="mb-6">
           <div className="flex items-center gap-3">
             <History className="h-6 w-6 text-muted-foreground" />

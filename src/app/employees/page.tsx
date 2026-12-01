@@ -64,8 +64,8 @@ export default function EmployeesPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <main className="flex-1 container mx-auto px-4 py-6">
-        <div className="flex justify-between items-center mb-6">
+      <main className="flex-1 container mx-auto px-3 sm:px-4 py-4 sm:py-6">
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
           <div>
             <h1 className="text-2xl font-bold">Employees</h1>
             <p className="text-muted-foreground">{isAdmin ? "Manage team members and their WFH preferences" : "View team members and edit your profile"}</p>

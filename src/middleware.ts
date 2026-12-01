@@ -22,5 +22,5 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|.*\\.png$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|sw.js|manifest.webmanifest|.*\\.png$).*)"],
 };

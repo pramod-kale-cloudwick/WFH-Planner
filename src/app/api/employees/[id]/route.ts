@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { employees, allocationEmployees, swapHistory, swapRequests, dateAnnotations, dayBumps, notifications, employeeAway, spectatorAccess } from "@/lib/schema";
+import { employees, allocationEmployees, swapHistory, swapRequests, dateAnnotations, dayBumps, notifications, employeeAway, spectatorAccess, pushSubscriptions } from "@/lib/schema";
 import { and, eq, ne, or, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { deny, getActor, managerIds } from "@/lib/auth-utils";
@@ -87,6 +87,7 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
       db.delete(notifications).where(eq(notifications.employeeId, id)),
       db.delete(employeeAway).where(eq(employeeAway.employeeId, id)),
       db.delete(spectatorAccess).where(eq(spectatorAccess.employeeId, id)),
+      db.delete(pushSubscriptions).where(eq(pushSubscriptions.employeeId, id)),
       db.delete(employees).where(eq(employees.id, id)),
     ]);
     await rebalanceSchedule(emp.teamId, `${emp.name} left`).catch(console.error);
