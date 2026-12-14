@@ -549,8 +549,9 @@ export function CalendarView({ onSwapComplete }: CalendarViewProps) {
 
             <div className="space-y-2">
               <label className="text-sm font-medium">Select target week</label>
-              <Select value={targetWeekId} onValueChange={(v) => { setTargetWeekId(v || ""); setTargetEmployeeId(""); }}>
+              <Select value={targetWeekId} disabled={upcomingLoading} onValueChange={(v) => { setTargetWeekId(v || ""); setTargetEmployeeId(""); }}>
                 <SelectTrigger className="w-full">
+                  {upcomingLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
                   <SelectValue placeholder={upcomingLoading ? "Loading weeks..." : "Choose a week to swap into"}>
                     {targetWeekId && (() => { const w = futureWeeksForSwap.find((w) => w.id === targetWeekId); return w ? workWeek(w.weekStart).label : ""; })()}
                   </SelectValue>
@@ -609,8 +610,9 @@ export function CalendarView({ onSwapComplete }: CalendarViewProps) {
 
             <div className="space-y-2">
               <label className="text-sm font-medium">Select target week</label>
-              <Select value={targetWeekId} onValueChange={(v) => { setTargetWeekId(v || ""); setTargetEmployeeId(""); }}>
+              <Select value={targetWeekId} disabled={upcomingLoading} onValueChange={(v) => { setTargetWeekId(v || ""); setTargetEmployeeId(""); }}>
                 <SelectTrigger className="w-full">
+                  {upcomingLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
                   <SelectValue placeholder={upcomingLoading ? "Loading weeks..." : "Choose a week"}>
                     {targetWeekId && (() => { const w = futureWeeksForSwap.find((w) => w.id === targetWeekId); return w ? workWeek(w.weekStart).label : ""; })()}
                   </SelectValue>
