@@ -269,10 +269,13 @@ export async function setWeekMember(teamId: string, weekStartInput: string, empl
   return { ok: true };
 }
 
-export async function getAllocationsForMonth(teamId: string, year: number, month: number): Promise<WeekAllocation[]> {
-  const startStr = toDay(startOfWeek(new Date(year, month, 1), WEEK_OPTS));
-  const endStr = toDay(endOfWeek(new Date(year, month + 1, 0), WEEK_OPTS));
+export const getAllocationsForMonth = (teamId: string, year: number, month: number) => getAllocationsInRange(teamId, toDay(startOfWeek(new Date(year, month, 1), WEEK_OPTS)), toDay(endOfWeek(new Date(year, month + 1, 0), WEEK_OPTS)));
 
+/** Weeks starting from the week of `from` for `weeks` weeks (swap pickers need weeks outside the month on screen). */
+export const getAllocationsFrom = (teamId: string, from: string, weeks: number) => { const start = startOfWeek(parseISO(from), WEEK_OPTS); return getAllocationsInRange(teamId, toDay(start), toDay(addWeeks(start, weeks))); };
+
+/** Weeks starting between `startStr` and `endStr` (yyyy-MM-dd, inclusive) with members, swaps, day bumps and away people. */
+async function getAllocationsInRange(teamId: string, startStr: string, endStr: string): Promise<WeekAllocation[]> {
   const allocations = await db.select().from(weekAllocations).where(and(eq(weekAllocations.teamId, teamId), gte(weekAllocations.weekStart, startStr), lte(weekAllocations.weekStart, endStr))).orderBy(asc(weekAllocations.weekStart));
   if (!allocations.length) return [];
 

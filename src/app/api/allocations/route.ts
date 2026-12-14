@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAllocationsForMonth, generateSchedule, resetSchedule, notifyScheduleChanges } from "@/lib/allocation-engine";
+import { getAllocationsForMonth, getAllocationsFrom, generateSchedule, resetSchedule, notifyScheduleChanges } from "@/lib/allocation-engine";
 import { deny, getActor } from "@/lib/auth-utils";
 
 export async function GET(request: NextRequest) {
@@ -8,6 +8,8 @@ export async function GET(request: NextRequest) {
     if (!actor) return deny("Unauthorized", 401);
     if (!actor.viewTeamId) return NextResponse.json([]);
     const { searchParams } = new URL(request.url);
+    const from = searchParams.get("from");
+    if (from) return /^\d{4}-\d{2}-\d{2}$/.test(from) ? NextResponse.json(await getAllocationsFrom(actor.viewTeamId, from, 52)) : NextResponse.json({ error: "from must be yyyy-MM-dd" }, { status: 400 });
     const year = parseInt(searchParams.get("year") || new Date().getFullYear().toString());
     const month = parseInt(searchParams.get("month") || new Date().getMonth().toString());
 

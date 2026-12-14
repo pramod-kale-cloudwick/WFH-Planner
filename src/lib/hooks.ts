@@ -41,9 +41,17 @@ export function useEmployees() {
   return { employees: data || [], error, isLoading, mutate };
 }
 
+const toWeeks = (data?: WeekAllocation[]) => (Array.isArray(data) ? data : []).map((a) => ({ ...a, weekStart: new Date(a.weekStart), weekEnd: new Date(a.weekEnd) }));
+
 export function useAllocations(year: number, month: number) {
   const { data, error, isLoading, mutate } = useSWR<WeekAllocation[]>(`/api/allocations?year=${year}&month=${month}`, fetcher, { revalidateOnFocus: false, dedupingInterval: 30000 });
-  return { allocations: (Array.isArray(data) ? data : []).map((a) => ({ ...a, weekStart: new Date(a.weekStart), weekEnd: new Date(a.weekEnd) })) || [], error, isLoading, mutate };
+  return { allocations: toWeeks(data), error, isLoading, mutate };
+}
+
+/** Weeks from `from` (yyyy-MM-dd) onward, regardless of the month on screen; pass `null` to skip fetching. */
+export function useAllocationsFrom(from: string | null) {
+  const { data, error, isLoading, mutate } = useSWR<WeekAllocation[]>(from ? `/api/allocations?from=${from}` : null, fetcher, { revalidateOnFocus: false, dedupingInterval: 30000 });
+  return { allocations: toWeeks(data), error, isLoading, mutate };
 }
 
 export function useAnnotations(startDate: string, endDate: string) {

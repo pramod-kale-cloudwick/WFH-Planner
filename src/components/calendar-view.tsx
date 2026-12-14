@@ -15,7 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ChevronLeft, ChevronRight, RefreshCw, CalendarDays, MessageCircle, X, Send, Loader2, House, Repeat, Pin, Building2, Plane, type LucideIcon } from "lucide-react";
 import { cn, workWeek } from "@/lib/utils";
 import { fixedDayKind, WEEKDAY_LIST } from "@/lib/employee-validation";
-import { useEmployees, useAllocations, useAnnotations, useCalendarMode, useSettings, useAway, useMe } from "@/lib/hooks";
+import { useEmployees, useAllocations, useAllocationsFrom, useAnnotations, useCalendarMode, useSettings, useAway, useMe } from "@/lib/hooks";
 import { awaySpan } from "@/components/away-dialog";
 import type { WeekAllocation, Employee, WeekDay, DateAnnotation, DayBump, PlanType } from "@/types";
 
@@ -104,6 +104,8 @@ export function CalendarView({ onSwapComplete }: CalendarViewProps) {
   const [assignEmpId, setAssignEmpId] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
+  // Swap targets span every week from now on, not just the month on screen
+  const { allocations: upcoming, isLoading: upcomingLoading, mutate: mutateUpcoming } = useAllocationsFrom(swapDialogOpen || adminSwapDialogOpen ? format(startOfWeek(new Date(), { weekStartsOn: 0 }), "yyyy-MM-dd") : null);
 
   // Get current user's employee record
   const currentUserEmployee = useMemo(() => employees.find((e) => e.email === userEmail), [employees, userEmail]);
@@ -183,18 +185,12 @@ export function CalendarView({ onSwapComplete }: CalendarViewProps) {
 
   // Get future weeks for target selection (excluding selected employee's week)
   const futureWeeksForSwap = useMemo(() => {
-    const today = new Date();
-    const currentWeekStart = startOfWeek(today, { weekStartsOn: 0 });
     const selectedAllocationId = isAdmin ? adminSelectedEmp?.allocation.id : selectedSelfAllocation?.id;
-    return allocations.filter((a) => !isBefore(a.weekStart, currentWeekStart) && a.id !== selectedAllocationId);
-  }, [allocations, isAdmin, adminSelectedEmp, selectedSelfAllocation]);
+    return upcoming.filter((a) => a.id !== selectedAllocationId);
+  }, [upcoming, isAdmin, adminSelectedEmp, selectedSelfAllocation]);
 
   // Employees in selected target week
-  const targetWeekEmployees = useMemo(() => {
-    if (!targetWeekId) return [];
-    const week = allocations.find((a) => a.id === targetWeekId);
-    return week?.employees || [];
-  }, [targetWeekId, allocations]);
+  const targetWeekEmployees = useMemo(() => upcoming.find((a) => a.id === targetWeekId)?.employees ?? [], [targetWeekId, upcoming]);
 
   const handleAddAnnotation = async (day: Date) => {
     if (!newAnnotation.trim()) return;
@@ -265,7 +261,7 @@ export function CalendarView({ onSwapComplete }: CalendarViewProps) {
         toast.error(data.error || "Swap failed");
         return;
       }
-      await mutateAllocations();
+      await Promise.all([mutateAllocations(), mutateUpcoming()]);
       toast.success(`Swapped ${adminSelectedEmp.employee.name} successfully. Affected employees will be notified.`);
       setAdminSwapDialogOpen(false);
       setAdminSelectedEmp(null);
@@ -314,7 +310,7 @@ export function CalendarView({ onSwapComplete }: CalendarViewProps) {
       const data = await res.json();
       if (res.status === 409 && data.needsConfirm) { toast.warning(data.error, { duration: 10000, action: { label: "Move anyway", onClick: () => handleMember(day, employee, action, true) } }); return; }
       if (!res.ok) { toast.error(data.error || "Failed to update week"); return; }
-      await mutateAllocations();
+      await Promise.all([mutateAllocations(), mutateUpcoming()]);
       toast.success(`${employee.name} ${action === "add" ? "set to WFH" : "moved to office"} for ${workWeek(weekStart).label}`);
       setAdminSwapDialogOpen(false);
       setAssignEmpId("");
@@ -555,7 +551,7 @@ export function CalendarView({ onSwapComplete }: CalendarViewProps) {
               <label className="text-sm font-medium">Select target week</label>
               <Select value={targetWeekId} onValueChange={(v) => { setTargetWeekId(v || ""); setTargetEmployeeId(""); }}>
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Choose a week to swap into">
+                  <SelectValue placeholder={upcomingLoading ? "Loading weeks..." : "Choose a week to swap into"}>
                     {targetWeekId && (() => { const w = futureWeeksForSwap.find((w) => w.id === targetWeekId); return w ? workWeek(w.weekStart).label : ""; })()}
                   </SelectValue>
                 </SelectTrigger>
@@ -615,7 +611,7 @@ export function CalendarView({ onSwapComplete }: CalendarViewProps) {
               <label className="text-sm font-medium">Select target week</label>
               <Select value={targetWeekId} onValueChange={(v) => { setTargetWeekId(v || ""); setTargetEmployeeId(""); }}>
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Choose a week">
+                  <SelectValue placeholder={upcomingLoading ? "Loading weeks..." : "Choose a week"}>
                     {targetWeekId && (() => { const w = futureWeeksForSwap.find((w) => w.id === targetWeekId); return w ? workWeek(w.weekStart).label : ""; })()}
                   </SelectValue>
                 </SelectTrigger>
