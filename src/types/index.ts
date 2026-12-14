@@ -19,6 +19,8 @@ export interface Me {
   teams: Team[];
   canManage: boolean;
   isSuperAdmin: boolean;
+  /** Real DB role is super admin, even while acting as an employee (`isSuperAdmin` false). */
+  hasSuperAdminRole: boolean;
 }
 
 export interface Employee {

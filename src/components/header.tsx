@@ -12,9 +12,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { FeedbackDialog } from "@/components/feedback-dialog";
 import { TeamSwitcher } from "@/components/team-switcher";
+import { useSetSuperAdminMode } from "@/components/team-provider";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
-import { Users, Settings, LogOut, Home, Bell, BellOff, BellRing, MessageCircle, History, ArrowRightLeft, CalendarClock, Compass, Moon, Sun, Menu } from "lucide-react";
+import { Users, Settings, LogOut, Home, Bell, BellOff, BellRing, MessageCircle, History, ArrowRightLeft, CalendarClock, Compass, Moon, Sun, Menu, ShieldCheck, ShieldOff } from "lucide-react";
 import { useSwapRequests, useEmployees, useMe } from "@/lib/hooks";
 import { usePushNotifications } from "@/lib/use-push";
 import { startTour } from "@/lib/product-tour";
@@ -42,7 +43,8 @@ export function Header() {
   const [unreadCount, setUnreadCount] = useState(0);
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const initials = session?.user?.name?.split(" ").map((n) => n[0]).join("").toUpperCase() || "U";
-  const { canManage: isAdmin, isSuperAdmin } = useMe();
+  const { me, canManage: isAdmin, isSuperAdmin } = useMe();
+  const setSuperAdminMode = useSetSuperAdminMode(), [modeBusy, setModeBusy] = useState(false);
   const currentUser = employees.find((e) => e.email === session?.user?.email);
   const isDark = (resolvedTheme ?? theme) === "dark";
   const push = usePushNotifications();
@@ -70,6 +72,10 @@ export function Header() {
     if (push.state === "ios-install" || push.state === "denied") return toast.info(PUSH_HINTS[push.state], { duration: 8000 });
     const wasOn = push.state === "on";
     try { await push.toggle(); toast.success(wasOn ? "Friday WFH alerts turned off" : "You'll get next week's WFH list every Friday"); } catch { toast.error("Couldn't update notifications"); }
+  };
+  const handleAdminMode = async () => {
+    setModeBusy(true);
+    try { await setSuperAdminMode(!isSuperAdmin); toast.success(isSuperAdmin ? "Acting as an employee. Admin powers are off." : "Super admin mode is on"); } catch (e) { toast.error((e as Error).message); } finally { setModeBusy(false); }
   };
   const navLink = ({ href, label, Icon, tour }: (typeof NAV)[number], mobile: boolean) => (
     <Link key={href} href={href} data-tour={mobile ? undefined : tour} onClick={() => setMenuOpen(false)} className={cn("inline-flex items-center gap-2 rounded-lg font-medium transition-all duration-200 active:scale-95", mobile ? "px-3 py-2.5 text-base" : "px-3 py-1.5 text-sm", pathname === href ? "bg-muted" : "hover:bg-muted")}>
@@ -155,6 +161,15 @@ export function Header() {
                 </div>
               </div>
               <DropdownMenuSeparator />
+              {me?.hasSuperAdminRole && (
+                <>
+                  <DropdownMenuItem disabled={modeBusy} closeOnClick={false} onClick={handleAdminMode} className="justify-between">
+                    <span className="inline-flex items-center">{isSuperAdmin ? <ShieldCheck className="mr-2 h-4 w-4 text-primary" /> : <ShieldOff className="mr-2 h-4 w-4" />}Super admin mode</span>
+                    <span role="switch" aria-checked={isSuperAdmin} className={cn("relative h-4 w-7 rounded-full transition-colors", isSuperAdmin ? "bg-primary" : "bg-muted-foreground/40")}><span className={cn("absolute top-0.5 h-3 w-3 rounded-full bg-background transition-all", isSuperAdmin ? "left-3.5" : "left-0.5")} /></span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
               <DropdownMenuItem onClick={handleTour}>
                 <Compass className="mr-2 h-4 w-4" />Take a tour
               </DropdownMenuItem>
